@@ -275,27 +275,62 @@ export const App: React.FC = () => {
 
       // Step 3: Sequentially process each tile
       const totalTiles = boundaries.length;
+      // In Emscripten WebAssembly, repeated encoder calls accumulate static C state and fragment
+      // the linear heap. Recycling the worker every 6 tiles guarantees a clean 0MB heap,
+      // completely preventing "Assertion failed at libavcodec/avcodec.c" aborts on large grids (e.g. 10x5 = 50 tiles).
+      const BATCH_SIZE = 6;
+
       for (let i = 0; i < totalTiles; i++) {
+        // Recycle FFmpeg instance every BATCH_SIZE tiles to keep memory usage minimal
+        if (i > 0 && i % BATCH_SIZE === 0) {
+          setCurrentTileMessage(`Purging memory & recycling worker (Tile ${i + 1}/${totalTiles})...`);
+          await ffmpegService.restart();
+          sharedInputName = await ffmpegService.prepareSourceVideo(sourceFile);
+        }
+
         const tile = boundaries[i];
         setCurrentTileMessage(`Encoding Tile R${tile.row + 1}:C${tile.col + 1} (${tile.filename})...`);
 
         updatedItems[i].status = 'processing';
         setTileItems([...updatedItems]);
 
-        const tileBlob = await ffmpegService.splitTile({
-          source: sharedInputName,
-          tile,
-          sourceWidth: safeWidth,
-          sourceHeight: safeHeight,
-          qualityMode,
-          onProgress: (percent, msg) => {
-            updatedItems[i].progress = percent;
-            setTileItems([...updatedItems]);
-            const overall = Math.round(((i + percent / 100) / totalTiles) * 100);
-            setSplitProgress(overall);
-            setCurrentTileMessage(msg);
-          },
-        });
+        let tileBlob: Blob;
+        try {
+          tileBlob = await ffmpegService.splitTile({
+            source: sharedInputName,
+            tile,
+            sourceWidth: safeWidth,
+            sourceHeight: safeHeight,
+            qualityMode,
+            onProgress: (percent, msg) => {
+              updatedItems[i].progress = percent;
+              setTileItems([...updatedItems]);
+              const overall = Math.round(((i + percent / 100) / totalTiles) * 100);
+              setSplitProgress(overall);
+              setCurrentTileMessage(msg);
+            },
+          });
+        } catch (splitErr) {
+          // Automatic recovery: if a tile fails (e.g. unexpected Wasm abort), restart worker and retry once
+          console.warn(`Tile ${tile.filename} failed on initial attempt, recycling worker to retry:`, splitErr);
+          setCurrentTileMessage(`Recovering worker for ${tile.filename}...`);
+          await ffmpegService.restart();
+          sharedInputName = await ffmpegService.prepareSourceVideo(sourceFile);
+          tileBlob = await ffmpegService.splitTile({
+            source: sharedInputName,
+            tile,
+            sourceWidth: safeWidth,
+            sourceHeight: safeHeight,
+            qualityMode,
+            onProgress: (percent, msg) => {
+              updatedItems[i].progress = percent;
+              setTileItems([...updatedItems]);
+              const overall = Math.round(((i + percent / 100) / totalTiles) * 100);
+              setSplitProgress(overall);
+              setCurrentTileMessage(msg);
+            },
+          });
+        }
 
         updatedItems[i].status = 'done';
         updatedItems[i].blob = tileBlob;

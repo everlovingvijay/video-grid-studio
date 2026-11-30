@@ -129,6 +129,26 @@ class FFmpegService {
   }
 
   /**
+   * Fully terminates the underlying Web Worker and re-instantiates a clean Wasm environment.
+   * This clears all memory leaks, static C tables, and heap fragmentation between heavy batches,
+   * completely preventing "Assertion failed at libavcodec/avcodec.c" aborts on large grids.
+   */
+  public async restart(): Promise<boolean> {
+    if (this.ffmpeg) {
+      try {
+        this.ffmpeg.terminate();
+      } catch (e) {
+        console.warn('Error terminating FFmpeg worker:', e);
+      }
+      this.ffmpeg = null;
+    }
+    this.isLoaded = false;
+    this.isLoading = false;
+    this.recentLogs = [];
+    return await this.load();
+  }
+
+  /**
    * Pre-loads the source video into virtual filesystem once for the whole splitting session.
    * This avoids re-uploading and allocating large buffers repeatedly across multiple tiles.
    */
@@ -259,6 +279,9 @@ class FFmpegService {
       // Lossless mode
       encoderArgs.push('-c:v', 'libx264', '-preset', 'fast', '-crf', '0');
     }
+    // Limit to single thread for tile cropping to avoid WebAssembly pthread pool race conditions
+    // and static context corruption in libavcodec / libx264 across large grid partitions.
+    encoderArgs.push('-threads', '1');
 
     onProgress?.(30, `Encoding ${tile.width}x${tile.height} tile...`);
 

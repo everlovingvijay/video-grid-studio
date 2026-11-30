@@ -162,12 +162,40 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
         ctx.fillText('No video loaded - Import a video or load a sample test video', targetW / 2, targetH / 2);
       }
 
+      // 4. Draw high-density grid lines on canvas for large grids (>64 tiles) to prevent DOM freezing
+      if (showGridOverlay && tiles.length > 64 && mode !== 'compare' && (mode !== 'reassemble' || splitAnimationFactor > 0)) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        const colSet = new Set<number>();
+        const rowSet = new Set<number>();
+        for (let i = 0; i < tiles.length; i++) {
+          colSet.add(tiles[i].x0);
+          rowSet.add(tiles[i].y0);
+        }
+        for (const x of colSet) {
+          if (x > 0) {
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, targetH);
+          }
+        }
+        for (const y of rowSet) {
+          if (y > 0) {
+            ctx.moveTo(0, y);
+            ctx.lineTo(targetW, y);
+          }
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
       animId = requestAnimationFrame(render);
     };
 
     animId = requestAnimationFrame(render);
     return () => cancelAnimationFrame(animId);
-  }, [mode, tiles, gridConfig, tileVideos, tileAdjustments, splitAnimationFactor, compareMode, heatmapUrl, sourceMetadata]);
+  }, [mode, tiles, gridConfig, tileVideos, tileAdjustments, splitAnimationFactor, compareMode, heatmapUrl, sourceMetadata, showGridOverlay]);
 
   // Handle compare split slider dragging
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -235,8 +263,8 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
           </>
         )}
 
-        {/* Grid Overlay with deterministic coordinate labels */}
-        {showGridOverlay && mode !== 'compare' && (mode !== 'reassemble' || splitAnimationFactor > 0) && (
+        {/* Grid Overlay with deterministic coordinate labels (DOM overlay for <=64 tiles; Canvas rendered for >64) */}
+        {showGridOverlay && tiles.length <= 64 && mode !== 'compare' && (mode !== 'reassemble' || splitAnimationFactor > 0) && (
           <div className="absolute inset-0 pointer-events-none">
             {tiles.map((tile) => {
               const W = sourceMetadata?.width || 1920;

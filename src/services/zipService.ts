@@ -38,12 +38,13 @@ export async function createProjectZip(params: {
     zip.file(audio.filename, audio.blob);
   }
 
-  // Generate ZIP blob with progress updates
+  // Generate ZIP blob with progress updates.
+  // We use STORE compression (level 0) because video tiles and AAC audio are already H.264/AAC
+  // compressed streams. Applying DEFLATE wastes gigabytes of memory and minutes of CPU with <0.1% size difference.
   return zip.generateAsync(
     {
       type: 'blob',
-      compression: 'DEFLATE',
-      compressionOptions: { level: 6 },
+      compression: 'STORE',
     },
     (metadata) => {
       if (onProgress) {

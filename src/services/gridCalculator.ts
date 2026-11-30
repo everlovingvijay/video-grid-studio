@@ -26,7 +26,12 @@ export function computeGridBoundaries(
 
   // When source dimensions are even, align cutpoints to even coordinates (multiples of 2)
   // to avoid chroma subsampling alignment artifacts at tile boundaries in YUV420p!
-  const shouldAlignChroma = chromaAligned && width % 2 === 0 && height % 2 === 0;
+  const shouldAlignChroma =
+    chromaAligned &&
+    width % 2 === 0 &&
+    height % 2 === 0 &&
+    cols <= width / 2 &&
+    rows <= height / 2;
 
   // Compute column cutpoints: X[c] for c in 0..cols
   const colCuts: number[] = new Array(cols + 1);

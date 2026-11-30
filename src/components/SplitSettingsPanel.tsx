@@ -84,8 +84,8 @@ export const SplitSettingsPanel: React.FC<SplitSettingsPanelProps> = ({
   };
 
   const handleCustomRowCol = (rows: number, cols: number) => {
-    const validRows = Math.max(1, Math.min(10, rows));
-    const validCols = Math.max(1, Math.min(10, cols));
+    const validRows = Math.max(1, Math.min(100, rows));
+    const validCols = Math.max(1, Math.min(100, cols));
     onGridConfigChange({
       ...gridConfig,
       preset: 'custom',
@@ -192,7 +192,7 @@ export const SplitSettingsPanel: React.FC<SplitSettingsPanelProps> = ({
             <input
               type="number"
               min={1}
-              max={10}
+              max={100}
               value={gridConfig.rows}
               onChange={(e) => handleCustomRowCol(parseInt(e.target.value) || 1, gridConfig.cols)}
               className="w-full bg-studio-900 border border-studio-700 rounded-lg px-2.5 py-1 text-white font-mono text-center focus:outline-none focus:border-studio-accent"
@@ -204,7 +204,7 @@ export const SplitSettingsPanel: React.FC<SplitSettingsPanelProps> = ({
             <input
               type="number"
               min={1}
-              max={10}
+              max={100}
               value={gridConfig.cols}
               onChange={(e) => handleCustomRowCol(gridConfig.rows, parseInt(e.target.value) || 1)}
               className="w-full bg-studio-900 border border-studio-700 rounded-lg px-2.5 py-1 text-white font-mono text-center focus:outline-none focus:border-studio-accent"
@@ -347,9 +347,18 @@ export const SplitSettingsPanel: React.FC<SplitSettingsPanelProps> = ({
             <span>{isDownloadingZip ? 'Archiving ZIP...' : 'Download All ZIP with manifest.json'}</span>
           </button>
 
-          {/* Individual Tiles List */}
+          {/* Individual Tiles List with high-density windowing */}
+          {tileItems.length > 40 && (
+            <div className="px-2.5 py-1.5 rounded-lg bg-studio-800/80 border border-studio-700/60 text-[11px] text-slate-300 flex items-center justify-between">
+              <span>High-Density Grid:</span>
+              <span className="font-mono text-studio-cyan font-semibold">
+                Showing first 40 of {tileItems.length} tiles
+              </span>
+            </div>
+          )}
+
           <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-            {tileItems.map((item) => {
+            {(tileItems.length > 40 ? tileItems.slice(0, 40) : tileItems).map((item) => {
               const t = item.tile;
               return (
                 <div

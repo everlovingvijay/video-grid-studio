@@ -171,9 +171,18 @@ export const ReassembleSettingsPanel: React.FC<ReassembleSettingsPanelProps> = (
           )}
         </div>
 
-        {/* Visual Matrix layout */}
+        {/* Visual Matrix layout with high-density windowing */}
+        {expectedTiles.length > 40 && (
+          <div className="px-2.5 py-1.5 rounded-lg bg-studio-800/80 border border-studio-700/60 text-[11px] text-slate-300 flex items-center justify-between">
+            <span>High-Density Grid:</span>
+            <span className="font-mono text-studio-cyan font-semibold">
+              Showing first 40 of {expectedTiles.length} tiles
+            </span>
+          </div>
+        )}
+
         <div className="max-h-48 overflow-y-auto space-y-1 pr-1">
-          {expectedTiles.map((t) => {
+          {(expectedTiles.length > 40 ? expectedTiles.slice(0, 40) : expectedTiles).map((t) => {
             const isLoaded = loadedTiles.has(t.filename);
             return (
               <div

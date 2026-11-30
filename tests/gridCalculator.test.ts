@@ -184,4 +184,32 @@ describe('gridCalculator - Mathematical & Geometric Precision', () => {
     const invalid = parseTileFilename('my_arbitrary_video.mp4');
     expect(invalid).toBeNull();
   });
+
+  it('100x100 grid (10,000 tiles) on 1920x1080 produces valid non-zero geometry covering total area', () => {
+    const W = 1920;
+    const H = 1080;
+    const tiles = computeGridBoundaries(W, H, {
+      rows: 100,
+      cols: 100,
+      preset: 'custom',
+      isAsymmetric: false,
+      chromaAligned: true,
+    });
+
+    expect(tiles).toHaveLength(10000);
+
+    tiles.forEach((t) => {
+      expect(t.width).toBeGreaterThanOrEqual(2);
+      expect(t.height).toBeGreaterThanOrEqual(2);
+      expect(t.width % 2).toBe(0);
+      expect(t.height % 2).toBe(0);
+    });
+
+    const validation = validateGridGeometry(tiles, W, H);
+    expect(validation.valid).toBe(true);
+    expect(validation.coveredWidth).toBe(W);
+    expect(validation.coveredHeight).toBe(H);
+    expect(validation.totalArea).toBe(W * H);
+    expect(validation.errors).toHaveLength(0);
+  });
 });
